@@ -1,0 +1,23 @@
+# What may be uploaded to Vercel. Everything is blocked, then only what Maya needs is allowed.
+# This keeps .env (your key), the database and the call logs on your computer.
+/*
+!/.python-version
+!/vercel.json
+!/requirements.txt
+!/app.py
+!/bot.py
+!/settings.py
+!/agent
+!/database
+!/knowledge
+!/scripts
+!/sounds
+!/web
+
+# Never upload these, even from the allowed folders
+.env*
+*.db
+*.log
+__pycache__
+/knowledge/model/*
+!/knowledge/model/bundled

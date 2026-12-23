@@ -7,7 +7,7 @@
   "functions": {
     "app.py": {
       "maxDuration": 300,
-      "excludeFiles": "{evals/**,architecture.png,knowledge/model/bundled/.cache/**}"
+      "excludeFiles": "knowledge/model/bundled/.cache/**"
     }
   }
 }

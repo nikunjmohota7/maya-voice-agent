@@ -19,6 +19,7 @@ Pipecat connects the stages and stops Maya when the customer interrupts. Silero 
 | `web/index.html` | The web page for the live link |
 | `settings.py` | Where the database and logs are saved: this folder, or `/tmp` on Vercel |
 | `vercel.json` | Vercel's settings: Mumbai region, 300-second limit, the build step, and no automatic deploys from GitHub |
+| `.vercelignore` | The only files allowed onto Vercel. Keeps `.env`, the database and call logs on your computer |
 | `agent/prompt.md` | Maya's instructions, in plain English. The card list is filled in from the database |
 | `agent/tools.py` | The three things she can do: check eligibility, save a lead, search documents |
 | `agent/language.py` | Tells Bulbul which language to speak when the customer changes language |
@@ -63,8 +64,12 @@ Vercel installs `requirements.txt`, which leaves out WebRTC and Daily to stay sm
 npx vercel login
 npx vercel link
 npx vercel env add SARVAM_API_KEY      # paste your key when asked
+npx vercel env add VERCEL_SUPPORT_LARGE_FUNCTIONS --value 1 --environment production,preview
+npx vercel deploy --dry                # lists what would be uploaded. Check that .env is under "ignored"
 npx vercel deploy                      # a preview. Add --prod for the public link
 ```
+
+The large-functions setting is a Vercel beta. Maya needs it because the search model (about 240 MB) and the Python packages together pass the standard 500 MB limit.
 
 Calls on the live link use the owner's Sarvam credits.
 

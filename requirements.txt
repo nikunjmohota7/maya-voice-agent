@@ -1,4 +1,4 @@
-# What the live link needs. Vercel installs this file, so keep it small (its limit is 500 MB).
+# What the live link needs. Vercel installs this file, so keep it small.
 # On your own computer, install requirements-local.txt instead.
 pipecat-ai[sarvam,websocket]~=1.19.0
 uvicorn
