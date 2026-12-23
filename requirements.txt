@@ -1,0 +1,7 @@
+pipecat-ai[sarvam,webrtc,daily,runner,silero,soundfile]>=1.19
+python-dotenv
+loguru
+httpx
+pypdf
+rank-bm25
+fastembed

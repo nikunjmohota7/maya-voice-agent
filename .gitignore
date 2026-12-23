@@ -1,0 +1,10 @@
+.env
+venv/
+__pycache__/
+*.db
+knowledge/model/
+logs/
+.DS_Store
+.vercel/
+.env*
+!.env.example
