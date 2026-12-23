@@ -15,6 +15,7 @@ from pypdf import PdfReader
 from rank_bm25 import BM25Okapi
 
 DOCUMENTS = Path(__file__).parent / "documents"
+BUNDLED_MODEL = DOCUMENTS.parent / "model" / "bundled"  # only on Vercel, from scripts/download_model.py
 EMBEDDING_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"  # free, runs locally
 NUMBERED_HEADING = re.compile(r"^\d+\. [A-Z]")  # "3. Late payment charges"
 COMMON_WORDS = set("a an and are as at be by can do does for from how i if in is it my of on or that the "
@@ -60,6 +61,8 @@ def rank_by_words(keywords):
 def load_embedding_model():
     try:
         from fastembed import TextEmbedding
+        if BUNDLED_MODEL.exists():
+            return TextEmbedding(EMBEDDING_MODEL, specific_model_path=str(BUNDLED_MODEL))
         # Downloads about 220 MB the first time, then reuses the saved copy.
         return TextEmbedding(EMBEDDING_MODEL, cache_dir=str(DOCUMENTS.parent / "model"))
     except Exception as error:

@@ -2,6 +2,21 @@
 
 ![How Maya works](architecture.png)
 
+## Two ways to run
+
+Both use the same `bot.py`, so Maya behaves the same. Only the way in differs.
+
+| | On your computer | Live link (Vercel) |
+|---|---|---|
+| Start | `python bot.py` | `app.py` |
+| Audio | WebRTC, on Pipecat's own page | WebSocket at `/api/ws`, on `web/index.html` |
+| Audio format | Chosen by WebRTC | 16 kHz from the microphone, 24 kHz back, in Pipecat's protobuf messages |
+| Database and logs | This folder | `/tmp`, so leads are temporary. `settings.py` decides |
+| Embedding model | Downloaded on first start | Added while building, by `scripts/download_model.py` |
+| End of call | The customer leaves | The customer leaves, or 280 seconds pass. If Maya is speaking, she gets up to 10 seconds to finish |
+
+If the embedding model fails to load, both use word search (BM25) only, and the log says `word-only search`.
+
 ## What happens when the customer...
 
 | Situation | What happens | Where |
@@ -50,4 +65,6 @@ Each call has its own file in `logs/`. Search it for `ERROR` first and read the 
 | Long pauses | `TOTAL WAIT`: the largest number | That step, using the table above |
 | She interrupts people | A reply that starts mid-sentence | Turn detection |
 
-Logs hold what customers said, so they stay on the computer and are not uploaded to GitHub.
+On the live link, read the logs with `npx vercel logs`. The files in `/tmp` can't be opened from outside.
+
+Logs hold what customers said. On your computer they stay there and are not uploaded to GitHub. On the live link they also appear in the owner's private Vercel logs.

@@ -1,0 +1,3 @@
+# For your own computer: everything Vercel uses, plus WebRTC, Daily and Pipecat's local web page.
+-r requirements.txt
+pipecat-ai[sarvam,webrtc,daily,runner,silero,soundfile]>=1.19

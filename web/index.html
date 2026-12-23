@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talk to Maya</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.5 system-ui, sans-serif; color: #1c2430; background: #fff; }
+  .warning { background: #fff1c9; border-bottom: 2px solid #e0a800; padding: 14px 20px; text-align: center; }
+  main { max-width: 620px; margin: 0 auto; padding: 32px 20px 48px; }
+  h1 { font-size: 34px; line-height: 1.2; margin: 0 0 6px; }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  p { margin: 0; }
+  button { width: 100%; margin: 28px 0 12px; padding: 16px; border: 0; border-radius: 10px;
+           font: inherit; font-weight: 600; color: #fff; background: #14599d; cursor: pointer; }
+  button:hover { background: #0f477e; }
+  button:focus-visible { outline: 3px solid #e0a800; outline-offset: 3px; }
+  button.in-call { background: #b3261e; }
+  button:disabled { background: #6b7684; cursor: default; }
+  #status { text-align: center; font-weight: 600; }
+  #error { margin-top: 16px; padding: 12px 16px; border-radius: 10px; background: #fdeceb; color: #8c1d18; }
+  ul { margin: 0; padding-left: 22px; }
+  li { margin: 4px 0; }
+  #transcript { max-height: 340px; overflow-y: auto; }
+  #transcript p { margin: 0 0 10px; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="warning" role="note">
+  <strong>Demo only.</strong> Lumen Bank is fictional. Please don't share real personal or card details.
+  Calls end after about 5 minutes, and the first one may take a few seconds to start.
+</div>
+
+<main>
+  <h1>Talk to Maya</h1>
+  <p>Maya is an AI credit card advisor.</p>
+
+  <button id="call" type="button">Start call</button>
+  <p id="status" role="status">Ready when you are</p>
+  <p id="error" role="alert" hidden></p>
+
+  <h2>Things to try</h2>
+  <ul>
+    <li>“What's the annual fee on the Cashback card?”</li>
+    <li>“Which card can I get?”</li>
+    <li lang="hi">“मुझे Hindi में समझाइए”</li>
+  </ul>
+
+  <section id="transcript-section" hidden>
+    <h2>Transcript</h2>
+    <div id="transcript" tabindex="0" aria-label="Transcript"></div>
+  </section>
+</main>
+
+<script type="module">
+  const button = document.getElementById("call");
+  const statusLine = document.getElementById("status");
+  const errorBox = document.getElementById("error");
+  const transcript = document.getElementById("transcript");
+
+  // Pipecat's browser client, loaded with the page so a call starts quickly.
+  const pipecat = Promise.all([
+    import("https://esm.sh/@pipecat-ai/client-js@1.20.0"),
+    import("https://esm.sh/@pipecat-ai/websocket-transport@1.9.1?deps=@pipecat-ai/client-js@1.20.0"),
+  ]);
+  pipecat.catch(() => {});  // if loading fails, startCall shows the message
+
+  let client = null;        // the current call, or null
+  let mayaJoined = false;   // true once Maya has answered
+  let lastLine = null;      // the transcript line being added to
+
+  button.onclick = () => client ? endCall() : startCall();
+
+  async function startCall() {
+    mayaJoined = false;
+    lastLine = null;
+    transcript.replaceChildren();
+    document.getElementById("transcript-section").hidden = true;
+    errorBox.hidden = true;
+    button.disabled = true;
+    statusLine.textContent = "Connecting…";
+
+    let thisCall;
+    try {
+      // Ask for the microphone first, so a blocked one gets a clear message and never starts a call.
+      const microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+      microphone.getTracks().forEach(track => track.stop());
+
+      const [{ PipecatClient }, { WebSocketTransport }] = await pipecat;
+      thisCall = client = new PipecatClient({
+        // Matches the server: 16 kHz microphone audio out, 24 kHz voice back.
+        transport: new WebSocketTransport({ recorderSampleRate: 16000, playerSampleRate: 24000 }),
+        enableMic: true,
+        enableCam: false,
+        callbacks: {
+          onBotReady: () => { mayaJoined = true; statusLine.textContent = "Listening"; },
+          onBotStartedSpeaking: () => { statusLine.textContent = "Maya is speaking"; },
+          onBotStoppedSpeaking: () => { statusLine.textContent = "Listening"; },
+          onUserTranscript: (said) => { if (said.final) addToTranscript("You", said.text); },
+          onBotOutput: (said) => { if (said.spoken_status === "new") addToTranscript("Maya", said.text); },
+          onError: (message) => { if (client === thisCall) connectionClosed(String(message.data?.message ?? "")); },
+        },
+      });
+      button.textContent = "End call";
+      button.className = "in-call";
+      button.disabled = false;
+
+      const secure = location.protocol === "https:" ? "wss" : "ws";
+      await client.connect({ wsUrl: `${secure}://${location.host}/api/ws` });
+    } catch (error) {
+      if (thisCall && client !== thisCall) return;  // the caller already pressed End call
+      console.error(error);
+      endCall(explain(error));
+    }
+  }
+
+  // Code 1000 means Maya hung up normally, for example at the time limit.
+  function connectionClosed(message) {
+    const normal = mayaJoined && message.includes("Code: 1000");
+    endCall(normal ? "" : "The call failed or was cut off. Please try again in a minute.");
+  }
+
+  function endCall(problem = "") {
+    const finished = client;
+    client = null;
+    finished?.disconnect().catch(() => {});
+    button.textContent = "Start call";
+    button.className = "";
+    button.disabled = false;
+    statusLine.textContent = "Call ended";
+    errorBox.textContent = problem;
+    errorBox.hidden = !problem;
+  }
+
+  function explain(error) {
+    if (error?.name === "NotAllowedError")
+      return "Your microphone is blocked. Allow it for this site in your browser's settings, then start the call again.";
+    if (error?.name === "NotFoundError")
+      return "No microphone was found. Connect one, then start the call again.";
+    return "The call couldn't start. Check your internet connection and try again in a minute.";
+  }
+
+  function addToTranscript(speaker, text) {
+    document.getElementById("transcript-section").hidden = false;
+    if (lastLine?.dataset.speaker !== speaker) {
+      lastLine = document.createElement("p");
+      lastLine.dataset.speaker = speaker;
+      const name = document.createElement("strong");
+      name.textContent = `${speaker}:`;
+      lastLine.append(name);
+      transcript.append(lastLine);
+    }
+    lastLine.append(` ${text.trim()}`);
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+</script>
+</body>
+</html>

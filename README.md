@@ -6,7 +6,7 @@ Maya is a voice agent for Lumen Bank, a fictional bank. She speaks with a custom
 
 ![How Maya works](architecture.png)
 
-Pipecat connects the stages and stops Maya when the customer interrupts. Silero detects when someone is speaking. WebRTC carries the audio.
+Pipecat connects the stages and stops Maya when the customer interrupts. Silero detects when someone is speaking. On your computer, WebRTC carries the audio. On the live link, a WebSocket does.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) covers each situation, how to check latency and how to find what broke.
 
@@ -15,6 +15,10 @@ Pipecat connects the stages and stops Maya when the customer interrupts. Silero 
 | Path | What it holds |
 |---|---|
 | `bot.py` | **Start here.** Connects the stages and runs the call |
+| `app.py` | The live link: serves the web page and starts a call for each visitor, using `bot.py` |
+| `web/index.html` | The web page for the live link |
+| `settings.py` | Where the database and logs are saved: this folder, or `/tmp` on Vercel |
+| `vercel.json` | Vercel's settings: Mumbai region, 300-second limit, the build step, and no automatic deploys from GitHub |
 | `agent/prompt.md` | Maya's instructions, in plain English. The card list is filled in from the database |
 | `agent/tools.py` | The three things she can do: check eligibility, save a lead, search documents |
 | `agent/language.py` | Tells Bulbul which language to speak when the customer changes language |
@@ -26,12 +30,12 @@ Pipecat connects the stages and stops Maya when the customer interrupts. Silero 
 | `knowledge/search.py` | Hybrid search over the PDFs |
 | `evals/` | `run_evals.py` scores the rules and the search. `EVALS.md` explains how to judge the rest |
 
-## Run it
+## Run it on your computer
 
 Needs Python 3.11 to 3.13 and a Sarvam API key.
 
 ```
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 cp .env.example .env              # then paste your key into .env
 python scripts/make_clips.py      # once: records the out-of-credits message
 python bot.py                     # then open http://localhost:7860
@@ -42,6 +46,27 @@ The first start downloads a free embedding model (about 220 MB) into `knowledge/
 ```
 python -m evals.run_evals
 ```
+
+## The live link
+
+The same Maya runs on Vercel. Three things differ from your computer:
+
+| | `python bot.py` | Live link |
+|---|---|---|
+| Audio | WebRTC | WebSocket |
+| Call length | No limit | About 280 seconds, because Vercel's free plan stops everything at 300 |
+| Leads and logs | Kept in this folder | **Temporary.** Saved in `/tmp`, which Vercel empties often |
+
+Vercel installs `requirements.txt`, which leaves out WebRTC and Daily to stay small. To deploy your own copy:
+
+```
+npx vercel login
+npx vercel link
+npx vercel env add SARVAM_API_KEY      # paste your key when asked
+npx vercel deploy                      # a preview. Add --prod for the public link
+```
+
+Calls on the live link use the owner's Sarvam credits.
 
 ## Design decisions
 
@@ -55,4 +80,5 @@ python -m evals.run_evals
 
 - The bank, cards, fees and documents are invented.
 - No phone number is connected yet, so the credit fallback has only been rehearsed with a simulated failure.
+- Leads saved on the live link are temporary. A real service would need a hosted database.
 - The database is a single file. A bank would use its own systems, reached through `database/bank.py`.

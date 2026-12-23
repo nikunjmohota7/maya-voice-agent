@@ -6,12 +6,13 @@ After calls:     python -m agent.latency     shows the typical and slow times fo
 import csv
 import statistics
 from datetime import datetime
-from pathlib import Path
 
 from loguru import logger
 from pipecat.observers.user_bot_latency_observer import MeasuredFrom, UserBotLatencyObserver
 
-LOGS = Path(__file__).parent.parent / "logs"
+from settings import DATA_DIR
+
+LOGS = DATA_DIR / "logs"
 CSV_FILE = LOGS / "latency.csv"
 
 # Pipecat splits the wait into small named parts. We group them into the steps of our diagram.

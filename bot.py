@@ -18,7 +18,7 @@ from dotenv import load_dotenv
 from loguru import logger
 
 from pipecat.audio.mixers.soundfile_mixer import SoundfileMixer
-from pipecat.frames.frames import LLMRunFrame
+from pipecat.frames.frames import EndFrame, LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
@@ -35,6 +35,7 @@ from agent.language import MatchCustomerLanguage
 from agent.latency import create_latency_observer
 from agent.tools import ALL_TOOLS
 from database import bank
+from settings import DATA_DIR
 
 load_dotenv()  # reads SARVAM_API_KEY from the .env file
 KEY = os.getenv("SARVAM_API_KEY")
@@ -52,7 +53,7 @@ BACKGROUND_VOLUME = float(os.getenv("BACKGROUND_VOLUME") or 0.3)  # 0 = silent, 
 
 async def bot(runner_args: RunnerArguments):
     # Keep everything Terminal prints for this call in its own file, so it can be checked later.
-    log_file = logger.add(HERE / "logs" / f"call_{datetime.now():%Y-%m-%d_%H-%M-%S}.log", level="DEBUG")
+    log_file = logger.add(DATA_DIR / "logs" / f"call_{datetime.now():%Y-%m-%d_%H-%M-%S}.log", level="DEBUG")
 
     # 1. EARS + MOUTH CONNECTION: carries audio between the browser and this program.
     #    The mixer adds quiet office sound under Maya's voice, and between her replies.
@@ -125,8 +126,21 @@ async def bot(runner_args: RunnerArguments):
         logger.info("Customer left — ending the call")
         await worker.cancel()
 
+    # Optional time limit. Only app.py sets it, because Vercel stops everything at 300 seconds.
+    async def end_call_after(seconds):
+        await asyncio.sleep(seconds)
+        logger.info(f"Time limit of {seconds}s reached — ending the call")
+        await worker.queue_frames([EndFrame()])  # hang up once Maya has finished her sentence
+        await asyncio.sleep(10)
+        await worker.cancel()  # still talking: stop now
+
+    max_seconds = (runner_args.body or {}).get("max_seconds")
+    timer = asyncio.create_task(end_call_after(max_seconds)) if max_seconds else None
+
     runner = WorkerRunner(handle_sigint=runner_args.handle_sigint)
     await runner.run(worker)
+    if timer:
+        timer.cancel()
     logger.remove(log_file)
 
 

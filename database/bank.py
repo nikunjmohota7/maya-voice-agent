@@ -8,11 +8,14 @@ from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 
+from settings import DATA_DIR
+
 FOLDER = Path(__file__).parent
-DATABASE = FOLDER / "bank.db"
+DATABASE = DATA_DIR / "database" / "bank.db"
 
 
 def connect():
+    DATABASE.parent.mkdir(exist_ok=True)
     is_new = not DATABASE.exists()
     connection = sqlite3.connect(DATABASE)
     connection.row_factory = sqlite3.Row  # lets us write row["name"] instead of row[0]
