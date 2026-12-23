@@ -22,7 +22,7 @@ from pipecat.frames.frames import EndFrame, LLMRunFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair, LLMUserAggregatorParams
 from pipecat.runner.types import RunnerArguments
 from pipecat.runner.utils import create_transport
 from pipecat.services.sarvam.llm import SarvamLLMService
@@ -49,6 +49,8 @@ SYSTEM_PROMPT = (HERE / "agent" / "prompt.md").read_text(encoding="utf-8").repla
 # Change these in .env, without touching the code.
 VOICE = os.getenv("VOICE") or "kavya_hi_conversational"
 BACKGROUND_VOLUME = float(os.getenv("BACKGROUND_VOLUME") or 0.3)  # 0 = silent, 1 = loud
+
+SILENCE_SECONDS = 30  # hang up if the customer says nothing for this long after Maya speaks
 
 
 async def bot(runner_args: RunnerArguments):
@@ -82,7 +84,8 @@ async def bot(runner_args: RunnerArguments):
 
     # 5. MEMORY: the conversation so far, starting with the instructions and the tools she may use.
     context = LLMContext(messages=[{"role": "system", "content": SYSTEM_PROMPT}], tools=ALL_TOOLS)
-    user_memory, assistant_memory = LLMContextAggregatorPair(context)
+    user_memory, assistant_memory = LLMContextAggregatorPair(
+        context, user_params=LLMUserAggregatorParams(user_idle_timeout=SILENCE_SECONDS))
 
     # 6. THE PIPELINE: audio flows through these steps, top to bottom, every turn.
     pipeline = Pipeline([
@@ -125,6 +128,12 @@ async def bot(runner_args: RunnerArguments):
     async def on_disconnect(transport, client):
         logger.info("Customer left — ending the call")
         await worker.cancel()
+
+    # Maya hangs up herself with the end_call tool. This is the backup, so a finished call never stays open.
+    @user_memory.event_handler("on_user_turn_idle")
+    async def on_silence(user_memory):
+        logger.info(f"Nobody spoke for {SILENCE_SECONDS}s — ending the call")
+        await worker.queue_frames([EndFrame()])
 
     # Optional time limit. Only app.py sets it, because Vercel stops everything at 300 seconds.
     async def end_call_after(seconds):

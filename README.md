@@ -21,7 +21,7 @@ Pipecat connects the stages and stops Maya when the customer interrupts. Silero 
 | `vercel.json` | Vercel's settings: Mumbai region, 300-second limit, the build step, and no automatic deploys from GitHub |
 | `.vercelignore` | The only files allowed onto Vercel. Keeps `.env`, the database and call logs on your computer |
 | `agent/prompt.md` | Maya's instructions, in plain English. The card list is filled in from the database |
-| `agent/tools.py` | The three things she can do: check eligibility, save a lead, search documents |
+| `agent/tools.py` | The four things she can do: check eligibility, save a lead, search documents, hang up |
 | `agent/language.py` | Tells Bulbul which language to speak when the customer changes language |
 | `agent/latency.py` | Records how long each step took. `python -m agent.latency` shows a summary |
 | `agent/fallback.py` | Plays a recorded message on a phone call if credits run out |

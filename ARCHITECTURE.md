@@ -13,7 +13,7 @@ Both use the same `bot.py`, so Maya behaves the same. Only the way in differs.
 | Audio format | Chosen by WebRTC | 16 kHz from the microphone, 24 kHz back, in Pipecat's protobuf messages |
 | Database and logs | This folder | `/tmp`, so leads are temporary. `settings.py` decides |
 | Embedding model | Downloaded on first start | Added while building, by `scripts/download_model.py` |
-| End of call | The customer leaves | The customer leaves, or 280 seconds pass. If Maya is speaking, she gets up to 10 seconds to finish |
+| Time limit | None | 280 seconds. If Maya is speaking, she gets up to 10 seconds to finish |
 
 If the embedding model fails to load, both use word search (BM25) only, and the log says `word-only search`.
 
@@ -28,6 +28,7 @@ If the embedding model fails to load, both use word search (BM25) only, and the 
 | speaks a language Bulbul can't, such as Malayalam | Maya says she understands it but can't speak it, and continues in English | `agent/language.py`, `agent/prompt.md` |
 | interrupts | Silero hears speech and Pipecat stops Maya | `bot.py` |
 | asks something the PDFs don't cover | Maya is told to say she isn't sure and offer a callback | `agent/prompt.md`, `agent/tools.py` |
+| is finished: says bye, needs nothing else, or says no twice | Maya says goodbye and hangs up. If she doesn't, 30 seconds of silence ends the call | `agent/tools.py`, `bot.py` |
 | shares an OTP or card number | Maya is told to stop them | `agent/prompt.md` |
 | is on the phone when credits run out | A recorded message plays, the number is saved and the call ends. Rehearsed only: no phone line is connected yet | `agent/fallback.py` |
 

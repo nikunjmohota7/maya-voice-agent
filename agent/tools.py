@@ -1,4 +1,4 @@
-"""The three tools Maya can use.
+"""The four tools Maya can use.
 
 The model decides WHEN to use a tool and fills in the details. This code does the work.
 The text under each "async def" is sent to the model: it is how it knows what the tool is for.
@@ -7,6 +7,7 @@ import asyncio
 import re
 
 from loguru import logger
+from pipecat.frames.frames import EndFrame, FunctionCallResultProperties, TTSSpeakFrame
 from pipecat.services.llm_service import FunctionCallParams
 
 from database import bank
@@ -115,4 +116,20 @@ async def search_bank_documents(params: FunctionCallParams, customer_question: s
         "note": "Answer only from these passages. If they don't answer it, say you're not sure and offer a callback."})
 
 
-ALL_TOOLS = [check_eligibility, save_lead, search_bank_documents]
+# ---------------------------------------------------------------- 4. Hanging up
+
+async def end_call(params: FunctionCallParams, goodbye: str):
+    """Say goodbye and hang up. Call this as soon as the conversation is over: the customer says bye, says they need nothing else, or has clearly said no twice. Never call it while they still have a question or you are waiting for an answer.
+
+    Args:
+        goodbye: One short closing sentence, in the customer's language. It is spoken for you, so write no other text in this reply.
+    """
+    logger.info("TOOL end_call -> saying goodbye, then hanging up")
+    await params.result_callback({"ended": True}, properties=FunctionCallResultProperties(run_llm=False))
+    speech = TTSSpeakFrame(goodbye)
+    speech.interruptible = False  # finish the goodbye even if the customer says "bye" over it
+    # EndFrame waits its turn, so the call closes only after the goodbye has played.
+    await params.pipeline_worker.queue_frames([speech, EndFrame()])
+
+
+ALL_TOOLS = [check_eligibility, save_lead, search_bank_documents, end_call]
