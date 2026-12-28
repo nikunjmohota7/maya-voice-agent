@@ -50,7 +50,7 @@ SYSTEM_PROMPT = (HERE / "agent" / "prompt.md").read_text(encoding="utf-8").repla
 VOICE = os.getenv("VOICE") or "kavya_hi_conversational"
 BACKGROUND_VOLUME = float(os.getenv("BACKGROUND_VOLUME") or 0.3)  # 0 = silent, 1 = loud
 
-SILENCE_SECONDS = 30  # hang up if the customer says nothing for this long after Maya speaks
+SILENCE_SECONDS = 15  # hang up if the customer says nothing for this long after Maya speaks
 
 
 async def bot(runner_args: RunnerArguments):
@@ -63,11 +63,11 @@ async def bot(runner_args: RunnerArguments):
                             default_sound="office", volume=BACKGROUND_VOLUME) if BACKGROUND_VOLUME else None
     transport = await create_transport(runner_args, audio_out_mixer=office)
 
-    # The caller's number, if this is a phone call. A browser call has none, so to rehearse
+    # The number Maya called, if this is a phone call. A browser call has none, so to rehearse
     # one, put TEST_CALLER_NUMBER=9999999999 in .env.
     call = runner_args.call_data
-    caller_number = (call and call.from_number) or os.getenv("TEST_CALLER_NUMBER")
-    fallback = NoCreditsFallback(caller_number)
+    customer_number = (call and call.to_number) or os.getenv("TEST_CALLER_NUMBER")
+    fallback = NoCreditsFallback(customer_number)
     language = MatchCustomerLanguage()
 
     # 2. EARS: speech -> text. language=None means "detect the language automatically".
@@ -103,7 +103,7 @@ async def bot(runner_args: RunnerArguments):
     # The latency observer times each step from "customer stops talking" to "Maya starts talking".
     worker = PipelineWorker(pipeline, params=PipelineParams(enable_metrics=True),
                             observers=[create_latency_observer()],
-                            app_resources=language)  # lets the tools see the call's language
+                            app_resources={"language": language, "mobile": customer_number})  # for the tools
 
     connected = asyncio.Event()
 
@@ -121,7 +121,7 @@ async def bot(runner_args: RunnerArguments):
         if os.getenv("SIMULATE_NO_CREDITS") == "yes":  # rehearsal: pretend credits are gone
             await stt.push_error("SIMULATED: Credits exhausted")
             return
-        context.add_message({"role": "user", "content": "The customer has just joined the call. In English, say you are Maya, Lumen Bank's AI card advisor, and ask what made them think about a credit card."})
+        context.add_message({"role": "user", "content": "The customer has just picked up your call. In English, say you are Maya, an AI card advisor from Lumen Bank, that you'd like to recommend a credit card for them, and ask if this is a good time."})
         await worker.queue_frames([LLMRunFrame()])
 
     @transport.event_handler("on_client_disconnected")

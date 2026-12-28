@@ -1,6 +1,8 @@
 # Maya: a credit card voice agent on Sarvam
 
-Maya is a voice agent for Lumen Bank, a fictional bank. She speaks with a customer in their language, checks which credit cards they qualify for, answers questions from the bank's documents, and takes their details if they want to apply.
+Maya is a voice agent for Lumen Bank, a fictional bank. She calls a customer, asks if it's a good time, and recommends a credit card in their language. She checks which cards they qualify for, answers questions from the bank's documents, and saves whether they want to apply, want a callback or said no.
+
+The demo runs in a browser, so you start the call yourself. Maya then speaks as if she had called you.
 
 ## How one reply is made
 
@@ -9,6 +11,19 @@ Maya is a voice agent for Lumen Bank, a fictional bank. She speaks with a custom
 Pipecat connects the stages and stops Maya when the customer interrupts. Silero detects when someone is speaking. On your computer, WebRTC carries the audio. On the live link, a WebSocket does.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) covers each situation, how to check latency and how to find what broke.
+
+## Which model does what
+
+| Job | Model | Made by | Why this one |
+|---|---|---|---|
+| Notice when someone is speaking | Silero VAD | Silero | Small and fast, and runs on our own server |
+| Decide if they have finished | Smart Turn v3 | Pipecat (Daily) | Judges how the sentence sounds, not only the silence |
+| Speech to text | `saaras:v4` | Sarvam AI | Detects the language and writes mixed Hindi and English well |
+| Write the reply and choose tools | `sarvam-105b`, low reasoning | Sarvam AI | Strong in Indian languages, and can use tools |
+| Text to speech | `bulbul:v4-flash` | Sarvam AI | Speaks 9 languages, with little delay |
+| Search the PDFs by meaning | `paraphrase-multilingual-MiniLM-L12-v2` | Sentence Transformers | Free, works across languages, and runs on our own server |
+
+Two jobs use no AI model: **eligibility** is plain code, and **word search** uses BM25, a standard ranking formula.
 
 ## Where everything is
 
@@ -77,6 +92,7 @@ Calls on the live link use the owner's Sarvam credits.
 
 - **Code decides, the model asks.** Eligibility is a rule in code, so the model can't talk itself into approving someone. It never writes a database query.
 - **Rules in the database, wording in PDFs.** Facts that need an exact yes or no are in tables. Policies that need explaining are in documents.
+- **A missing CIBIL score is not a low score.** If the customer doesn't know it, Maya says they may qualify and saves their details, and the bank checks the score. If they have no credit history, she offers Lumen Secure, which needs none.
 - **Hybrid search.** BM25 matches words, such as "MITC" or "Voyager". Embeddings match meaning, so "I forgot to pay" finds late charges, in several languages. The two rankings are combined by position.
 - **Languages.** Saaras detects the language of each sentence, and Maya's voice follows it. She speaks 9 languages. For others that Saaras understands, she says so and replies in English.
 - **Failure.** Hearing, thinking and voice share one credit balance, so the backup message is a recording that needs none of them.

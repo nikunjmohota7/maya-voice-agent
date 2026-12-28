@@ -6,14 +6,18 @@ from agent.tools import apply_card_rules, validate_and_save_lead
 from database import bank
 from knowledge import search as kb
 
-# (age, yearly income, employment, CIBIL score, cards they should qualify for)
+# (age, yearly income, employment, credit history, CIBIL score, eligible cards, cards they may qualify for)
 ELIGIBILITY = [
-    (28, 800_000, "salaried", 760, {"Everyday", "Cashback", "Secure"}),
-    (35, 3_000_000, "self_employed", 775, {"Everyday", "Cashback", "Voyager", "Elite", "Secure"}),
-    (22, 0, "student", 0, {"Secure"}),                              # no income, no score
-    (30, 350_000, "self_employed", 800, {"Everyday", "Secure"}),    # higher bar if self-employed
-    (30, 300_000, "salaried", 719, {"Everyday", "Secure"}),         # one point short of Cashback
-    (17, 900_000, "salaried", 800, set()),                          # under 18
+    (28, 800_000, "salaried", "known", 760, {"Everyday", "Cashback", "Secure"}, set()),
+    (35, 3_000_000, "self_employed", "known", 775, {"Everyday", "Cashback", "Voyager", "Elite", "Secure"}, set()),
+    (22, 0, "student", "none", 0, {"Secure"}, set()),                          # no income, no score
+    (28, 800_000, "salaried", "none", 0, {"Secure"}, set()),                   # good income, no credit history
+    (28, 800_000, "salaried", "unknown", 0, {"Secure"}, {"Everyday", "Cashback"}),   # doesn't know the score
+    (28, 800_000, "salaried", "known", 0, {"Secure"}, {"Everyday", "Cashback"}),     # 0 isn't a real score
+    (28, 100_000, "salaried", "unknown", 0, {"Secure"}, set()),                # income too low, score or not
+    (30, 350_000, "self_employed", "known", 800, {"Everyday", "Secure"}, set()),   # higher bar if self-employed
+    (30, 300_000, "salaried", "known", 719, {"Everyday", "Secure"}, set()),        # one point short of Cashback
+    (17, 900_000, "salaried", "known", 800, set(), set()),                         # under 18
 ]
 
 # (name, mobile, intent, consent given, should it be saved?)
@@ -45,8 +49,9 @@ SEARCHES = [
 ]
 
 
-def eligible_names(*customer):
-    return {card["name"].removeprefix("Lumen ") for card in apply_card_rules(*customer)["eligible"]}
+def card_names(*customer):
+    result = apply_card_rules(*customer)
+    return [{card["name"].removeprefix("Lumen ") for card in result[key]} for key in ("eligible", "may_qualify")]
 
 
 def in_top_3(ranking, title, document):
@@ -56,7 +61,8 @@ def in_top_3(ranking, title, document):
 def main():
     bank.add_lead = lambda *details: "LUM-TEST"  # don't write test people into the database
 
-    rules = sum(eligible_names(*customer) == expected for *customer, expected in ELIGIBILITY)
+    rules = sum(card_names(*customer) == [eligible, may_qualify]
+                for *customer, eligible, may_qualify in ELIGIBILITY)
     leads = sum(validate_and_save_lead(*details)["saved"] == expected for *details, expected in LEADS)
 
     words = meaning = hybrid = 0

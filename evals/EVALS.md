@@ -12,7 +12,7 @@ It runs on your computer and uses no Sarvam credits.
 
 | Check | Cases | A case passes if |
 |---|---|---|
-| Eligibility rules | 6 | The customer gets exactly the right cards |
+| Eligibility rules | 10 | The customer gets exactly the right cards, including when they don't know their score or have no credit history |
 | Lead rules | 4 | A lead is saved only with a valid number and consent |
 | Document search | 15 | The right section is in the top 3, scored for BM25, embeddings and hybrid |
 

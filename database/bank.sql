@@ -24,13 +24,14 @@ INSERT INTO cards VALUES
   ('Lumen Elite',    'high spending, dining and lounges',     9999,  800000,  25, 65, 2400000,  3000000,  775,   NULL),
   ('Lumen Secure',   'building a credit score from zero',        0,    NULL,  18, 70,    NULL,     NULL, NULL,  20000);
 
--- Customers who agreed on a call to apply or be called back.
+-- How each call ended for the customer: they want to apply, want a callback, or said no.
+-- A "no" has an empty name, and its mobile is the number Maya called (empty for a browser call).
 CREATE TABLE leads (
     reference      TEXT PRIMARY KEY,
     created_at     TEXT NOT NULL,
     full_name      TEXT NOT NULL,
     mobile         TEXT NOT NULL,
-    intent         TEXT NOT NULL CHECK (intent IN ('apply', 'callback')),
+    intent         TEXT NOT NULL CHECK (intent IN ('apply', 'callback', 'not_interested')),
     callback_time  TEXT,
     language       TEXT NOT NULL  -- the call's language, such as hi-IN, so the bank calls back in it
 );

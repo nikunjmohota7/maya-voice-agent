@@ -22,13 +22,17 @@ If the embedding model fails to load, both use word search (BM25) only, and the 
 | Situation | What happens | Where |
 |---|---|---|
 | asks about a fee or policy | The model calls the search, gets 3 sections and answers from them. This takes two model calls | `agent/tools.py`, `knowledge/search.py` |
+| says it's a bad time | Maya asks once if they'd like a callback | `agent/prompt.md` |
+| says no | Maya thanks them and hangs up. The call is saved in the `leads` table as `not_interested`, with the number she called. A browser call has no number | `agent/tools.py`, `database/bank.sql` |
 | asks which card they can get | Maya collects age, work type, income and CIBIL score. Code applies the rules | `agent/tools.py`, `database/bank.py` |
+| doesn't know their CIBIL score | Cards that fit their age and income are marked "may qualify". Maya offers to save their details, and the bank checks the score | `agent/tools.py` |
+| has no credit history | Only Lumen Secure is offered | `agent/tools.py` |
 | agrees to apply | The lead is saved with the call's language. If the number or consent is missing, the tool refuses and Maya asks for it | `agent/tools.py`, `database/bank.py` |
 | changes language | Saaras detects it, and `language.py` tells Bulbul to switch, after a sentence of 3 or more words | `agent/language.py` |
 | speaks a language Bulbul can't, such as Malayalam | Maya says she understands it but can't speak it, and continues in English | `agent/language.py`, `agent/prompt.md` |
 | interrupts | Silero hears speech and Pipecat stops Maya | `bot.py` |
 | asks something the PDFs don't cover | Maya is told to say she isn't sure and offer a callback | `agent/prompt.md`, `agent/tools.py` |
-| is finished: says bye, needs nothing else, or says no twice | Maya says goodbye and hangs up. If she doesn't, 30 seconds of silence ends the call | `agent/tools.py`, `bot.py` |
+| is finished: says bye or needs nothing else | Maya says goodbye and hangs up. If she doesn't, 15 seconds of silence ends the call | `agent/tools.py`, `bot.py` |
 | shares an OTP or card number | Maya is told to stop them | `agent/prompt.md` |
 | is on the phone when credits run out | A recorded message plays, the number is saved and the call ends. Rehearsed only: no phone line is connected yet | `agent/fallback.py` |
 
